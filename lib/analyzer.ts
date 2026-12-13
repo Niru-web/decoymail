@@ -1,0 +1,108 @@
+export type Severity = "low" | "medium" | "high";
+export type Finding = { label: string; detail: string; severity: Severity };
+
+const URGENT_WORDS = [
+  "urgent", "immediately", "verify your account", "suspended", "click here",
+  "act now", "limited time", "unusual activity", "confirm your", "password",
+  "you have won", "prize", "refund", "account will be closed",
+];
+const SHORTENERS = ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "rb.gy"];
+const WEIGHTS: Record<Severity, number> = { low: 5, medium: 15, high: 30 };
+
+// Brands attackers love to impersonate → their real domains
+const BRANDS: Record<string, string[]> = {
+  paypal: ["paypal.com"],
+  google: ["google.com", "gmail.com"],
+  amazon: ["amazon.com", "amazon.in"],
+  microsoft: ["microsoft.com", "outlook.com", "live.com"],
+  apple: ["apple.com", "icloud.com"],
+  netflix: ["netflix.com"],
+  hdfc: ["hdfcbank.com"],
+  icici: ["icicibank.com"],
+};
+
+const domainOf = (email: string) => email.split("@")[1]?.toLowerCase() ?? "";
+
+// Turns tricks like "paypa1" or "amaz0n" back into normal letters
+const normalize = (s: string) =>
+  s.toLowerCase().replace(/0/g, "o").replace(/1/g, "l").replace(/3/g, "e").replace(/5/g, "s");
+
+const isOfficial = (host: string, domains: string[]) =>
+  domains.some((d) => host === d || host.endsWith("." + d));
+
+function lookalikeBrand(host: string): string | null {
+  const n = normalize(host);
+  for (const [brand, domains] of Object.entries(BRANDS)) {
+    if (n.includes(brand) && !isOfficial(host, domains)) return brand;
+  }
+  return null;
+}
+
+export function analyzeEmail(raw: string) {
+  const findings: Finding[] = [];
+  const text = raw.toLowerCase();
+
+  // 1. Links
+  const urls = raw.match(/https?:\/\/[^\s"'<>)]+/gi) ?? [];
+  for (const url of urls) {
+    let host = "";
+    try {
+      host = new URL(url).hostname.toLowerCase();
+    } catch {
+      continue;
+    }
+
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host))
+      findings.push({ label: "Link points to a raw IP address", detail: url, severity: "high" });
+    if (SHORTENERS.includes(host))
+      findings.push({ label: "Shortened link hides real destination", detail: url, severity: "medium" });
+    if (host.split(".").some((part) => part.startsWith("xn--")))
+      findings.push({ label: "Look-alike (punycode) domain", detail: host, severity: "high" });
+    if (host.split(".").length > 4)
+      findings.push({ label: "Unusually deep subdomain", detail: host, severity: "medium" });
+    if (url.slice(8).includes("@"))
+      findings.push({ label: "'@' trick in URL", detail: url, severity: "high" });
+
+    const brand = lookalikeBrand(host);
+    if (brand)
+      findings.push({ label: `Link imitates ${brand} but is not official`, detail: host, severity: "high" });
+  }
+
+  // 2. Pressure language
+  const hits = URGENT_WORDS.filter((w) => text.includes(w));
+  if (hits.length)
+    findings.push({
+      label: "Urgency / pressure language",
+      detail: hits.join(", "),
+      severity: hits.length >= 3 ? "high" : "medium",
+    });
+
+  // 3. Headers
+  const from = raw.match(/^From:.*?([\w.+-]+@[\w.-]+)/im)?.[1];
+  const replyTo = raw.match(/^Reply-To:.*?([\w.+-]+@[\w.-]+)/im)?.[1];
+
+  if (from) {
+    const brand = lookalikeBrand(domainOf(from));
+    if (brand)
+      findings.push({ label: `Sender impersonates ${brand}`, detail: from, severity: "high" });
+  }
+
+  if (from && replyTo && domainOf(from) !== domainOf(replyTo))
+    findings.push({
+      label: "Reply-To differs from sender",
+      detail: `${from} → ${replyTo}`,
+      severity: "high",
+    });
+
+  for (const check of ["spf", "dkim", "dmarc"]) {
+    if (new RegExp(`${check}=(fail|softfail)`, "i").test(raw))
+      findings.push({
+        label: `${check.toUpperCase()} authentication failed`,
+        detail: "Sender could not be verified",
+        severity: "high",
+      });
+  }
+
+  const score = Math.min(100, findings.reduce((sum, f) => sum + WEIGHTS[f.severity], 0));
+  return { score, findings, urlCount: urls.length };
+}
