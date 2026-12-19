@@ -1,182 +1,55 @@
-"use client";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 
-type Finding = { label: string; detail: string; severity: "low" | "medium" | "high" };
-type Result = {
-  score: number;
-  findings: Finding[];
-  ai: { verdict: string; summary: string; reasons: string[]; advice: string[] } | null;
-  aiError?: string;
-};
-
-const sevColor = { low: "bg-yellow-500", medium: "bg-orange-500", high: "bg-red-600" };
-
-const verdictColor: Record<string, string> = {
-  Phishing: "bg-red-600",
-  Suspicious: "bg-orange-500",
-  Safe: "bg-green-600",
-};
-
-const scoreColor = (s: number) =>
-  s >= 60 ? "bg-red-600" : s >= 30 ? "bg-orange-500" : "bg-green-600";
-
-const SAMPLES = {
-  phishing: `From: PayPal Security <security@paypal-support.com>
-Reply-To: help.desk.verify@gmail.com
-Subject: URGENT: Your account will be suspended
-Authentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail
-
-Dear customer, we detected unusual activity. Verify your account immediately
-or your account will be closed. Click here: http://185.23.44.10/paypal/login
-Or use https://bit.ly/3xYzAbc`,
-  suspicious: `From: Amazon Rewards <rewards@amaz0n-offers.net>
-Subject: You have won a prize!
-
-Congratulations! Claim your gift card within 24 hours using this
-limited time link: https://tinyurl.com/amzn-gift`,
-  safe: `From: Priya <priya@gmail.com>
-Subject: Notes for tomorrow
-
-Hi Niru, sharing the DBMS notes for tomorrow's class. See you!`,
-};
+const FEATURES = [
+  {
+    title: "Rule engine + AI verdict",
+    body: "Checks links, look-alike domains (HDFC, ICICI, SBI...), urgency tricks and SPF/DKIM/DMARC, then Gemini AI gives a clear verdict.",
+  },
+  {
+    title: "Bank says NO",
+    body: "Shows the bank's own official \"we never ask\" warning right next to what the email is asking you to do.",
+  },
+  {
+    title: "Scammer's next move",
+    body: "Predicts what the scammer will try after you click, so you know the trap before you walk into it.",
+  },
+  {
+    title: "This doesn't match YOUR life",
+    body: "Tell us which banks and apps you really use. If an email is from a bank you don't use, we flag it.",
+  },
+];
 
 export default function Home() {
-  const [email, setEmail] = useState("");
-  const [result, setResult] = useState<Result | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  async function analyze() {
-    setLoading(true);
-    setError("");
-    setResult(null);
-    try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) setError(data.error ?? "Something went wrong.");
-      else setResult(data);
-    } catch {
-      setError("Could not reach the analysis server. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 px-6 py-12">
-      <div className="mx-auto max-w-3xl space-y-8">
-        <header className="text-center space-y-3">
-          <h1 className="text-4xl font-bold">🎣 PhishGuard</h1>
-          <p className="text-slate-400">
-            AI-powered email threat analysis. Paste a suspicious email, including headers, to get an instant risk report.
-          </p>
-        </header>
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12">
+      <section className="space-y-5 text-center">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Is this email a scam?</h1>
+        <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
+          Paste any suspicious email and PhishGuard tells you if it is phishing, why, and what to do next.
+          Made for India.
+        </p>
+        <div className="flex justify-center gap-3">
+          <Link href="/scan" className={buttonVariants({size: "lg"})}>
+              Start scanning
+            </Link>
+          <Link href="/sign-up" className={buttonVariants({size: "lg", variant: "outline"})}>
+              Create free account
+            </Link>
+        </div>
+      </section>
 
-        <Card className="bg-slate-900 border-slate-800">
-          <CardContent className="pt-6 space-y-4">
-            <div className="flex flex-wrap gap-2 text-sm">
-              <span className="text-slate-400 self-center">Try a sample:</span>
-              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.phishing)}>🔴 Phishing</Button>
-              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.suspicious)}>🟠 Suspicious</Button>
-              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.safe)}>🟢 Safe</Button>
-            </div>
-            <Textarea
-              rows={12}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Paste the full email here (Gmail: ⋮ → Show original → Copy to clipboard)"
-              className="bg-slate-950 border-slate-700 font-mono text-sm text-slate-100"
-            />
-            <Button onClick={analyze} disabled={loading || !email.trim()} className="w-full">
-              {loading ? "Analyzing..." : "Analyze Email"}
-            </Button>
-            {error && <p className="text-red-400 text-sm">{error}</p>}
-          </CardContent>
-        </Card>
-
-        {result && (
-          <div className="space-y-6">
-            <Card className="bg-slate-900 border-slate-800 text-slate-100">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span>Risk Score: {result.score}/100</span>
-                  {result.ai && (
-                    <Badge className={`text-base ${verdictColor[result.ai.verdict] ?? "bg-slate-600"}`}>
-                      {result.ai.verdict}
-                    </Badge>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-3 w-full rounded-full bg-slate-800">
-                  <div
-                    className={`h-3 rounded-full transition-all ${scoreColor(result.score)}`}
-                    style={{ width: `${Math.max(result.score, 3)}%` }}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-slate-900 border-slate-800 text-slate-100">
-              <CardHeader>
-                <CardTitle>🔍 Rule Engine Findings ({result.findings.length})</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {result.findings.length === 0 && (
-                  <p className="text-slate-400">No rule-based red flags found.</p>
-                )}
-                {result.findings.map((f, i) => (
-                  <div key={i} className="flex items-start gap-3">
-                    <Badge className={sevColor[f.severity]}>{f.severity.toUpperCase()}</Badge>
-                    <div>
-                      <p className="font-medium">{f.label}</p>
-                      <p className="text-sm text-slate-400 break-all">{f.detail}</p>
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            <Card className="bg-slate-900 border-slate-800 text-slate-100">
-              <CardHeader>
-                <CardTitle>🤖 AI Analyst Report</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {!result.ai && <p className="text-slate-400">{result.aiError}</p>}
-                {result.ai && (
-                  <>
-                    <p>{result.ai.summary}</p>
-                    <div>
-                      <p className="font-semibold mb-1">Why:</p>
-                      <ul className="list-disc pl-5 text-slate-300">
-                        {result.ai.reasons?.map((r, i) => <li key={i}>{r}</li>)}
-                      </ul>
-                    </div>
-                    <div>
-                      <p className="font-semibold mb-1">What to do:</p>
-                      <ul className="list-disc pl-5 text-slate-300">
-                        {result.ai.advice?.map((a, i) => <li key={i}>{a}</li>)}
-                      </ul>
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        <footer className="text-center text-xs text-slate-500">
-          Built by Niranjana Rajendiran · Rule engine + Gemini AI · Results are guidance, not a guarantee.
-        </footer>
-      </div>
+      <section className="mt-14 grid gap-4 sm:grid-cols-2">
+        {FEATURES.map((f) => (
+          <Card key={f.title}>
+            <CardHeader>
+              <CardTitle>{f.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="text-muted-foreground">{f.body}</CardContent>
+          </Card>
+        ))}
+      </section>
     </main>
   );
 }
