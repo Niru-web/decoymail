@@ -1,355 +1,55 @@
-"use client";
-import { useEffect, useState } from "react";
-import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib/myLife";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 
-type Finding = { label: string; detail: string; severity: "low" | "medium" | "high" };
-type Contradiction = {
-  type: string;
-  emailAsks: string;
-  officialSays: string;
-  sourceName: string;
-  sourceUrl: string;
-};
-type Result = {
-  score: number;
-  findings: Finding[];
-  bankSaysNo: { brand: string; contradictions: Contradiction[] } | null;
-  nextMoves: { scam: string; matched: string[]; moves: { step: string; tip: string }[] } | null;
-  ai: {
-    verdict: string;
-    summary: string;
-    reasons: string[];
-    advice: string[];
-    nextMove?: string;
-  } | null;
-  aiError?: string;
-};
-
-const sevColor = { low: "bg-yellow-500", medium: "bg-orange-500", high: "bg-red-600" };
-
-const verdictColor: Record<string, string> = {
-  Phishing: "bg-red-600",
-  Suspicious: "bg-orange-500",
-  Safe: "bg-green-600",
-};
-
-const scoreColor = (s: number) =>
-  s >= 60 ? "bg-red-600" : s >= 30 ? "bg-orange-500" : "bg-green-600";
-
-const SAMPLES = {
-  phishing: `From: PayPal Security <security@paypal-support.com>
-Reply-To: help.desk.verify@gmail.com
-Subject: URGENT: Your account will be suspended
-Authentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail
-
-Dear customer, we detected unusual activity. Verify your account immediately
-or your account will be closed. Click here: http://185.23.44.10/paypal/login
-Or use https://bit.ly/3xYzAbc`,
-  sbiKyc: `From: SBI Alerts <alerts@onlinesbi-kyc.in>
-Subject: Your SBI account will be blocked today
-
-Dear Customer, your KYC has expired and your YONO account will be blocked
-within 24 hours. Update your KYC immediately at https://sbi-kyc-update.in/verify
-and enter the OTP sent to your mobile to confirm. Keep your PAN card ready.`,
-  suspicious: `From: Amazon Rewards <rewards@amaz0n-offers.net>
-Subject: You have won a prize!
-
-Congratulations! Claim your gift card within 24 hours using this
-limited time link: https://tinyurl.com/amzn-gift`,
-  safe: `From: Priya <priya@gmail.com>
-Subject: Notes for tomorrow
-
-Hi Niru, sharing the DBMS notes for tomorrow's class. See you!`,
-};
+const FEATURES = [
+  {
+    title: "Rule engine + AI verdict",
+    body: "Checks links, look-alike domains (HDFC, ICICI, SBI...), urgency tricks and SPF/DKIM/DMARC, then Gemini AI gives a clear verdict.",
+  },
+  {
+    title: "Bank says NO",
+    body: "Shows the bank's own official \"we never ask\" warning right next to what the email is asking you to do.",
+  },
+  {
+    title: "Scammer's next move",
+    body: "Predicts what the scammer will try after you click, so you know the trap before you walk into it.",
+  },
+  {
+    title: "This doesn't match YOUR life",
+    body: "Tell us which banks and apps you really use. If an email is from a bank you don't use, we flag it.",
+  },
+];
 
 export default function Home() {
-  const [email, setEmail] = useState("");
-  const [result, setResult] = useState<Result | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [analyzed, setAnalyzed] = useState("");
-  const [profile, setProfile] = useState<LifeProfile>(EMPTY_PROFILE);
-  const [showProfile, setShowProfile] = useState(false);
-
-  // The profile lives only in this browser, never on the server.
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("phishguard-life");
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time load from localStorage
-      if (saved) setProfile({ ...EMPTY_PROFILE, ...JSON.parse(saved) });
-    } catch {}
-  }, []);
-
-  function updateProfile(next: LifeProfile) {
-    setProfile(next);
-    localStorage.setItem("phishguard-life", JSON.stringify(next));
-  }
-
-  const toggleBrand = (id: string) =>
-    updateProfile({
-      ...profile,
-      brands: profile.brands.includes(id) ? profile.brands.filter((b) => b !== id) : [...profile.brands, id],
-    });
-
-  const lifeMismatches = result ? checkMyLife(analyzed, profile) : [];
-
-  async function analyze() {
-    setLoading(true);
-    setError("");
-    setResult(null);
-    try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) setError(data.error ?? "Something went wrong.");
-      else {
-        setResult(data);
-        setAnalyzed(email);
-      }
-    } catch {
-      setError("Could not reach the analysis server. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 px-6 py-12">
-      <div className="mx-auto max-w-3xl space-y-8">
-        <header className="text-center space-y-3">
-          <h1 className="text-4xl font-bold">🎣 PhishGuard</h1>
-          <p className="text-slate-400">
-            AI-powered email threat analysis. Paste a suspicious email, including headers, to get an instant risk report.
-          </p>
-        </header>
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12">
+      <section className="space-y-5 text-center">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Is this email a scam?</h1>
+        <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
+          Paste any suspicious email and PhishGuard tells you if it is phishing, why, and what to do next.
+          Made for India.
+        </p>
+        <div className="flex justify-center gap-3">
+          <Link href="/scan" className={buttonVariants({size: "lg"})}>
+              Start scanning
+            </Link>
+          <Link href="/sign-up" className={buttonVariants({size: "lg", variant: "outline"})}>
+              Create free account
+            </Link>
+        </div>
+      </section>
 
-        <Card className="bg-slate-900 border-slate-800">
-          <CardContent className="pt-6 space-y-4">
-            <div className="flex flex-wrap gap-2 text-sm">
-              <span className="text-slate-400 self-center">Try a sample:</span>
-              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.phishing)}>🔴 Phishing</Button>
-              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.sbiKyc)}>🏦 SBI KYC</Button>
-              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.suspicious)}>🟠 Suspicious</Button>
-              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.safe)}>🟢 Safe</Button>
-            </div>
-            <div className="rounded-md border border-slate-800 p-3 text-sm">
-              <button
-                type="button"
-                onClick={() => setShowProfile(!showProfile)}
-                className="flex w-full items-center justify-between text-left text-slate-100"
-              >
-                <span>
-                  👤 <span className="font-medium">My accounts</span>{" "}
-                  <span className="text-slate-400">
-                    {profile.brands.length
-                      ? `(${profile.brands.length} selected)`
-                      : "(tap to set up: catches fakes from banks you don't use)"}
-                  </span>
-                </span>
-                <span className="text-slate-500">{showProfile ? "▲" : "▼"}</span>
-              </button>
-              {showProfile && (
-                <div className="mt-3 space-y-3">
-                  <p className="text-slate-400">Which banks and apps do you really use? Saved only in this browser, never uploaded.</p>
-                  <div className="flex flex-wrap gap-2">
-                    {LIFE_BRANDS.map((b) => {
-                      const on = profile.brands.includes(b.id);
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => toggleBrand(b.id)}
-                          className={`rounded-full border px-3 py-1 ${on ? "border-green-600 bg-green-900/50 text-green-300" : "border-slate-700 text-slate-400"}`}
-                        >
-                          {on ? "✓ " : ""}{b.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <label className="flex items-center gap-2 text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={profile.expectingParcel}
-                      onChange={(e) => updateProfile({ ...profile, expectingParcel: e.target.checked })}
-                    />
-                    I&apos;m expecting a parcel / delivery right now
-                  </label>
-                </div>
-              )}
-            </div>
-            <Textarea
-              rows={12}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Paste the full email here (Gmail: ⋮ → Show original → Copy to clipboard)"
-              className="bg-slate-950 border-slate-700 font-mono text-sm text-slate-100"
-            />
-            <Button onClick={analyze} disabled={loading || !email.trim()} className="w-full">
-              {loading ? "Analyzing..." : "Analyze Email"}
-            </Button>
-            {error && <p className="text-red-400 text-sm">{error}</p>}
-          </CardContent>
-        </Card>
-
-        {result && (
-          <div className="space-y-6">
-            <Card className="bg-slate-900 border-slate-800 text-slate-100">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span>Risk Score: {result.score}/100</span>
-                  {result.ai && (
-                    <Badge className={`text-base ${verdictColor[result.ai.verdict] ?? "bg-slate-600"}`}>
-                      {result.ai.verdict}
-                    </Badge>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="h-3 w-full rounded-full bg-slate-800">
-                  <div
-                    className={`h-3 rounded-full transition-all ${scoreColor(result.score)}`}
-                    style={{ width: `${Math.max(result.score, 3)}%` }}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            {lifeMismatches.length > 0 && (
-              <Card className="bg-slate-900 border-fuchsia-900 text-slate-100">
-                <CardHeader>
-                  <CardTitle>🙅 This doesn&apos;t match YOUR life</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {lifeMismatches.map((m, i) => (
-                    <p key={i} className="rounded-md border border-fuchsia-900 bg-fuchsia-950/40 p-3 text-sm">
-                      <span className="font-semibold">{m.label}:</span> {m.reason}
-                    </p>
-                  ))}
-                  <p className="text-xs text-slate-500">Based on &ldquo;My accounts&rdquo;, which is saved only on this device.</p>
-                </CardContent>
-              </Card>
-            )}
-
-            {result.bankSaysNo && (
-              <Card className="bg-slate-900 border-red-900 text-slate-100">
-                <CardHeader>
-                  <CardTitle>🏦 {result.bankSaysNo.brand === "RBI" ? "Your bank itself says NO" : `${result.bankSaysNo.brand} itself says NO`}</CardTitle>
-                  <p className="text-sm text-slate-400">
-                    This email asks you to do things the real {result.bankSaysNo.brand === "RBI" ? "bank" : result.bankSaysNo.brand} officially says it never asks for.
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {result.bankSaysNo.contradictions.map((c, i) => (
-                    <div key={i} className="grid gap-2 sm:grid-cols-2">
-                      <div className="rounded-md border border-red-900 bg-red-950/40 p-3">
-                        <p className="text-xs uppercase text-red-400 mb-1">📧 The email says</p>
-                        <p className="font-mono text-sm">&ldquo;{c.emailAsks}&rdquo;</p>
-                      </div>
-                      <div className="rounded-md border border-green-900 bg-green-950/40 p-3">
-                        <p className="text-xs uppercase text-green-400 mb-1">✅ Official guidance</p>
-                        <p className="text-sm">{c.officialSays}</p>
-                        <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-400 underline">
-                          Check it yourself: {c.sourceName} ↗
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
-
-            {result.nextMoves && (result.ai ? result.ai.verdict !== "Safe" : result.score >= 30) && (
-              <Card className="bg-slate-900 border-amber-900 text-slate-100">
-                <CardHeader>
-                  <CardTitle>🔮 Scammer&apos;s next move</CardTitle>
-                  <p className="text-sm text-slate-400">
-                    This looks like a <span className="text-amber-400 font-medium">{result.nextMoves.scam}</span>. These scams follow a script. Here&apos;s what usually happens next, so you&apos;re ready.
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {result.ai?.nextMove && (
-                    <p className="rounded-md border border-amber-900 bg-amber-950/40 p-3 text-sm">
-                      🤖 <span className="font-medium">For this email:</span> {result.ai.nextMove}
-                    </p>
-                  )}
-                  <ol className="space-y-3">
-                    {result.nextMoves.moves.map((m, i) => (
-                      <li key={i} className="flex gap-3">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-600 text-xs font-bold">{i + 1}</span>
-                        <div>
-                          <p className="font-medium">{m.step}</p>
-                          <p className="text-sm text-green-400">🛡️ {m.tip}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                  <p className="text-xs text-slate-500">
-                    Already shared something? Call the cybercrime helpline <span className="font-semibold">1930</span> or report at{" "}
-                    <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">cybercrime.gov.in</a>.
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
-            <Card className="bg-slate-900 border-slate-800 text-slate-100">
-              <CardHeader>
-                <CardTitle>🔍 Rule Engine Findings ({result.findings.length})</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {result.findings.length === 0 && (
-                  <p className="text-slate-400">No rule-based red flags found.</p>
-                )}
-                {result.findings.map((f, i) => (
-                  <div key={i} className="flex items-start gap-3">
-                    <Badge className={sevColor[f.severity]}>{f.severity.toUpperCase()}</Badge>
-                    <div>
-                      <p className="font-medium">{f.label}</p>
-                      <p className="text-sm text-slate-400 break-all">{f.detail}</p>
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            <Card className="bg-slate-900 border-slate-800 text-slate-100">
-              <CardHeader>
-                <CardTitle>🤖 AI Analyst Report</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {!result.ai && <p className="text-slate-400">{result.aiError}</p>}
-                {result.ai && (
-                  <>
-                    <p>{result.ai.summary}</p>
-                    <div>
-                      <p className="font-semibold mb-1">Why:</p>
-                      <ul className="list-disc pl-5 text-slate-300">
-                        {result.ai.reasons?.map((r, i) => <li key={i}>{r}</li>)}
-                      </ul>
-                    </div>
-                    <div>
-                      <p className="font-semibold mb-1">What to do:</p>
-                      <ul className="list-disc pl-5 text-slate-300">
-                        {result.ai.advice?.map((a, i) => <li key={i}>{a}</li>)}
-                      </ul>
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        <footer className="text-center text-xs text-slate-500">
-          Built by Niranjana Rajendiran · Rule engine + Gemini AI · Results are guidance, not a guarantee.
-        </footer>
-      </div>
+      <section className="mt-14 grid gap-4 sm:grid-cols-2">
+        {FEATURES.map((f) => (
+          <Card key={f.title}>
+            <CardHeader>
+              <CardTitle>{f.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="text-muted-foreground">{f.body}</CardContent>
+          </Card>
+        ))}
+      </section>
     </main>
   );
 }

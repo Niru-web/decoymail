@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
 import { GoogleGenAI } from "@google/genai";
 import { analyzeEmail } from "@/lib/analyzer";
 import { bankSaysNo } from "@/lib/officialWarnings";
@@ -7,6 +8,11 @@ import { predictNextMoves } from "@/lib/nextMoves";
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function POST(req: Request) {
+  const { userId } = await auth();
+  if (!userId) {
+    return NextResponse.json({ error: "Please log in to scan emails." }, { status: 401 });
+  }
+
   const { email } = await req.json();
   if (typeof email !== "string" || !email.trim() || email.length > 20000) {
     return NextResponse.json(
