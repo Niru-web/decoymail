@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib/myLife";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,6 +71,31 @@ export default function Home() {
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [analyzed, setAnalyzed] = useState("");
+  const [profile, setProfile] = useState<LifeProfile>(EMPTY_PROFILE);
+  const [showProfile, setShowProfile] = useState(false);
+
+  // The profile lives only in this browser, never on the server.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("phishguard-life");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time load from localStorage
+      if (saved) setProfile({ ...EMPTY_PROFILE, ...JSON.parse(saved) });
+    } catch {}
+  }, []);
+
+  function updateProfile(next: LifeProfile) {
+    setProfile(next);
+    localStorage.setItem("phishguard-life", JSON.stringify(next));
+  }
+
+  const toggleBrand = (id: string) =>
+    updateProfile({
+      ...profile,
+      brands: profile.brands.includes(id) ? profile.brands.filter((b) => b !== id) : [...profile.brands, id],
+    });
+
+  const lifeMismatches = result ? checkMyLife(analyzed, profile) : [];
 
   async function analyze() {
     setLoading(true);
@@ -83,7 +109,10 @@ export default function Home() {
       });
       const data = await res.json();
       if (!res.ok) setError(data.error ?? "Something went wrong.");
-      else setResult(data);
+      else {
+        setResult(data);
+        setAnalyzed(email);
+      }
     } catch {
       setError("Could not reach the analysis server. Please try again.");
     } finally {
@@ -109,6 +138,51 @@ export default function Home() {
               <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.sbiKyc)}>🏦 SBI KYC</Button>
               <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.suspicious)}>🟠 Suspicious</Button>
               <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.safe)}>🟢 Safe</Button>
+            </div>
+            <div className="rounded-md border border-slate-800 p-3 text-sm">
+              <button
+                type="button"
+                onClick={() => setShowProfile(!showProfile)}
+                className="flex w-full items-center justify-between text-left text-slate-100"
+              >
+                <span>
+                  👤 <span className="font-medium">My accounts</span>{" "}
+                  <span className="text-slate-400">
+                    {profile.brands.length
+                      ? `(${profile.brands.length} selected)`
+                      : "(tap to set up: catches fakes from banks you don't use)"}
+                  </span>
+                </span>
+                <span className="text-slate-500">{showProfile ? "▲" : "▼"}</span>
+              </button>
+              {showProfile && (
+                <div className="mt-3 space-y-3">
+                  <p className="text-slate-400">Which banks and apps do you really use? Saved only in this browser, never uploaded.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {LIFE_BRANDS.map((b) => {
+                      const on = profile.brands.includes(b.id);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => toggleBrand(b.id)}
+                          className={`rounded-full border px-3 py-1 ${on ? "border-green-600 bg-green-900/50 text-green-300" : "border-slate-700 text-slate-400"}`}
+                        >
+                          {on ? "✓ " : ""}{b.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="flex items-center gap-2 text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={profile.expectingParcel}
+                      onChange={(e) => updateProfile({ ...profile, expectingParcel: e.target.checked })}
+                    />
+                    I&apos;m expecting a parcel / delivery right now
+                  </label>
+                </div>
+              )}
             </div>
             <Textarea
               rows={12}
@@ -146,6 +220,22 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+
+            {lifeMismatches.length > 0 && (
+              <Card className="bg-slate-900 border-fuchsia-900 text-slate-100">
+                <CardHeader>
+                  <CardTitle>🙅 This doesn&apos;t match YOUR life</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {lifeMismatches.map((m, i) => (
+                    <p key={i} className="rounded-md border border-fuchsia-900 bg-fuchsia-950/40 p-3 text-sm">
+                      <span className="font-semibold">{m.label}:</span> {m.reason}
+                    </p>
+                  ))}
+                  <p className="text-xs text-slate-500">Based on &ldquo;My accounts&rdquo;, which is saved only on this device.</p>
+                </CardContent>
+              </Card>
+            )}
 
             {result.bankSaysNo && (
               <Card className="bg-slate-900 border-red-900 text-slate-100">
