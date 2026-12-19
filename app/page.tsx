@@ -6,10 +6,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
 type Finding = { label: string; detail: string; severity: "low" | "medium" | "high" };
+type Contradiction = {
+  type: string;
+  emailAsks: string;
+  officialSays: string;
+  sourceName: string;
+  sourceUrl: string;
+};
 type Result = {
   score: number;
   findings: Finding[];
-  ai: { verdict: string; summary: string; reasons: string[]; advice: string[] } | null;
+  bankSaysNo: { brand: string; contradictions: Contradiction[] } | null;
+  nextMoves: { scam: string; matched: string[]; moves: { step: string; tip: string }[] } | null;
+  ai: {
+    verdict: string;
+    summary: string;
+    reasons: string[];
+    advice: string[];
+    nextMove?: string;
+  } | null;
   aiError?: string;
 };
 
@@ -33,6 +48,12 @@ Authentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail
 Dear customer, we detected unusual activity. Verify your account immediately
 or your account will be closed. Click here: http://185.23.44.10/paypal/login
 Or use https://bit.ly/3xYzAbc`,
+  sbiKyc: `From: SBI Alerts <alerts@onlinesbi-kyc.in>
+Subject: Your SBI account will be blocked today
+
+Dear Customer, your KYC has expired and your YONO account will be blocked
+within 24 hours. Update your KYC immediately at https://sbi-kyc-update.in/verify
+and enter the OTP sent to your mobile to confirm. Keep your PAN card ready.`,
   suspicious: `From: Amazon Rewards <rewards@amaz0n-offers.net>
 Subject: You have won a prize!
 
@@ -85,6 +106,7 @@ export default function Home() {
             <div className="flex flex-wrap gap-2 text-sm">
               <span className="text-slate-400 self-center">Try a sample:</span>
               <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.phishing)}>🔴 Phishing</Button>
+              <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.sbiKyc)}>🏦 SBI KYC</Button>
               <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.suspicious)}>🟠 Suspicious</Button>
               <Button variant="outline" size="sm" onClick={() => setEmail(SAMPLES.safe)}>🟢 Safe</Button>
             </div>
@@ -124,6 +146,67 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+
+            {result.bankSaysNo && (
+              <Card className="bg-slate-900 border-red-900 text-slate-100">
+                <CardHeader>
+                  <CardTitle>🏦 {result.bankSaysNo.brand === "RBI" ? "Your bank itself says NO" : `${result.bankSaysNo.brand} itself says NO`}</CardTitle>
+                  <p className="text-sm text-slate-400">
+                    This email asks you to do things the real {result.bankSaysNo.brand === "RBI" ? "bank" : result.bankSaysNo.brand} officially says it never asks for.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {result.bankSaysNo.contradictions.map((c, i) => (
+                    <div key={i} className="grid gap-2 sm:grid-cols-2">
+                      <div className="rounded-md border border-red-900 bg-red-950/40 p-3">
+                        <p className="text-xs uppercase text-red-400 mb-1">📧 The email says</p>
+                        <p className="font-mono text-sm">&ldquo;{c.emailAsks}&rdquo;</p>
+                      </div>
+                      <div className="rounded-md border border-green-900 bg-green-950/40 p-3">
+                        <p className="text-xs uppercase text-green-400 mb-1">✅ Official guidance</p>
+                        <p className="text-sm">{c.officialSays}</p>
+                        <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-400 underline">
+                          Check it yourself: {c.sourceName} ↗
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
+            {result.nextMoves && (result.ai ? result.ai.verdict !== "Safe" : result.score >= 30) && (
+              <Card className="bg-slate-900 border-amber-900 text-slate-100">
+                <CardHeader>
+                  <CardTitle>🔮 Scammer&apos;s next move</CardTitle>
+                  <p className="text-sm text-slate-400">
+                    This looks like a <span className="text-amber-400 font-medium">{result.nextMoves.scam}</span>. These scams follow a script. Here&apos;s what usually happens next, so you&apos;re ready.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {result.ai?.nextMove && (
+                    <p className="rounded-md border border-amber-900 bg-amber-950/40 p-3 text-sm">
+                      🤖 <span className="font-medium">For this email:</span> {result.ai.nextMove}
+                    </p>
+                  )}
+                  <ol className="space-y-3">
+                    {result.nextMoves.moves.map((m, i) => (
+                      <li key={i} className="flex gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-600 text-xs font-bold">{i + 1}</span>
+                        <div>
+                          <p className="font-medium">{m.step}</p>
+                          <p className="text-sm text-green-400">🛡️ {m.tip}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="text-xs text-slate-500">
+                    Already shared something? Call the cybercrime helpline <span className="font-semibold">1930</span> or report at{" "}
+                    <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" className="text-sky-400 underline">cybercrime.gov.in</a>.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
 
             <Card className="bg-slate-900 border-slate-800 text-slate-100">
               <CardHeader>

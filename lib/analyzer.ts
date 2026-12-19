@@ -17,8 +17,9 @@ const BRANDS: Record<string, string[]> = {
   microsoft: ["microsoft.com", "outlook.com", "live.com"],
   apple: ["apple.com", "icloud.com"],
   netflix: ["netflix.com"],
-  hdfc: ["hdfcbank.com"],
-  icici: ["icicibank.com"],
+  sbi: ["sbi.co.in", "onlinesbi.sbi", "sbi.bank.in", "sbicard.com"],
+  hdfc: ["hdfcbank.com", "hdfc.bank.in"],
+  icici: ["icicibank.com", "icici.bank.in"],
 };
 
 const domainOf = (email: string) => email.split("@")[1]?.toLowerCase() ?? "";
@@ -30,10 +31,15 @@ const normalize = (s: string) =>
 const isOfficial = (host: string, domains: string[]) =>
   domains.some((d) => host === d || host.endsWith("." + d));
 
+// Short names like "sbi" hide inside normal words ("usbinfo"), so they must
+// start a word or follow common prefixes such as "online" / "my".
+const brandIn = (n: string, brand: string) =>
+  brand.length > 4 ? n.includes(brand) : new RegExp(`(?:^|[^a-z]|online|my)${brand}`).test(n);
+
 function lookalikeBrand(host: string): string | null {
   const n = normalize(host);
   for (const [brand, domains] of Object.entries(BRANDS)) {
-    if (n.includes(brand) && !isOfficial(host, domains)) return brand;
+    if (brandIn(n, brand) && !isOfficial(host, domains)) return brand;
   }
   return null;
 }
