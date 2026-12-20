@@ -6,6 +6,7 @@ import { bankSaysNo } from "@/lib/officialWarnings";
 import { predictNextMoves } from "@/lib/nextMoves";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
 export async function POST(req: Request) {
   const { userId } = await auth();
@@ -38,19 +39,34 @@ Respond ONLY with JSON:
 ${email}
 </email>`;
 
-  try {
-    const res = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
-      contents: prompt,
-      config: { responseMimeType: "application/json" },
-    });
-    return NextResponse.json({ ...rules, ai: JSON.parse(res.text ?? "{}") });
-  } catch (err) {
-    console.error(err);
+  if (!process.env.GEMINI_API_KEY) {
+    console.error("GEMINI_API_KEY is not set");
     return NextResponse.json({
       ...rules,
       ai: null,
-      aiError: "AI analysis is unavailable right now.",
+      aiError: "AI analysis is not set up yet (GEMINI_API_KEY is missing on the server).",
     });
   }
+
+  // Google retires old Gemini models, so try a newer one first and fall back if it is not available.
+  const models = [process.env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(
+    (m, i, all): m is string => !!m && all.indexOf(m) === i
+  );
+  for (const model of models) {
+    try {
+      const res = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: { responseMimeType: "application/json" },
+      });
+      return NextResponse.json({ ...rules, ai: JSON.parse(res.text ?? "{}") });
+    } catch (err) {
+      console.error(`Gemini model ${model} failed:`, err);
+    }
+  }
+  return NextResponse.json({
+    ...rules,
+    ai: null,
+    aiError: "AI analysis is unavailable right now.",
+  });
 }
