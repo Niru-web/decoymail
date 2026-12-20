@@ -26,7 +26,7 @@ export default function Home() {
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12">
       <section className="space-y-5 text-center">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Is this email a scam?</h1>
-        <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
+        <p className="mx-auto max-w-2xl text-lg text-slate-400">
           Paste any suspicious email and PhishGuard tells you if it is phishing, why, and what to do next.
           Made for India.
         </p>
@@ -46,7 +46,7 @@ export default function Home() {
             <CardHeader>
               <CardTitle>{f.title}</CardTitle>
             </CardHeader>
-            <CardContent className="text-muted-foreground">{f.body}</CardContent>
+            <CardContent className="text-slate-400">{f.body}</CardContent>
           </Card>
         ))}
       </section>
