@@ -32,6 +32,9 @@ const normalize = (s: string) =>
 const isOfficial = (host: string, domains: string[]) =>
   domains.some((d) => host === d || host.endsWith("." + d));
 
+// Is this one of the brand's own domains? Unknown brands give false.
+export const isBrandDomain = (brand: string, host: string) => isOfficial(host, BRANDS[brand] ?? []);
+
 // Short names like "sbi" hide inside normal words ("usbinfo"), so they must
 // start a word or follow common prefixes such as "online" / "my".
 const brandIn = (n: string, brand: string) =>

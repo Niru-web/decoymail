@@ -118,7 +118,7 @@ const RBI: Official = {
   },
 };
 
-function findRequests(raw: string): { type: RequestType; words: string }[] {
+export function findRequests(raw: string): { type: RequestType; words: string }[] {
   const found: { type: RequestType; words: string }[] = [];
   for (const [type, { pattern }] of Object.entries(REQUESTS) as [RequestType, { pattern: RegExp }][]) {
     const g = new RegExp(pattern.source, "gi");

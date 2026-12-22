@@ -4,6 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const FEATURES = [
   {
+    title: "Your real email vs this one",
+    body: "Save one real email from your bank. When another email claims to be from the same bank, we put both side by side and show what changed.",
+  },
+  {
     title: "Rule engine + AI verdict",
     body: "Checks links, look-alike domains (HDFC, ICICI, SBI...), urgency tricks and SPF/DKIM/DMARC, then Gemini AI gives a clear verdict.",
   },

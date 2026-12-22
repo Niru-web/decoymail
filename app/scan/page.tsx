@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib/myLife";
 import { readableEmail } from "@/lib/readableEmail";
+import { compareWithReal, type RealEmail } from "@/lib/realEmail";
+import { RealEmailResult, RealEmailVault } from "@/components/real-email";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -76,11 +78,13 @@ export default function Home() {
   const [error, setError] = useState("");
   const [analyzed, setAnalyzed] = useState("");
   const [profile, setProfile] = useState<LifeProfile>(EMPTY_PROFILE);
+  const [realEmails, setRealEmails] = useState<RealEmail[]>([]);
   const [showProfile, setShowProfile] = useState(false);
 
   const { userId } = useAuth();
   // Each account gets its own profile. It lives only in this browser, never on the server.
   const profileKey = userId ? `phishguard-life-${userId}` : "phishguard-life";
+  const realKey = userId ? `phishguard-real-${userId}` : "phishguard-real";
 
   useEffect(() => {
     try {
@@ -89,6 +93,20 @@ export default function Home() {
       setProfile(saved ? { ...EMPTY_PROFILE, ...JSON.parse(saved) } : EMPTY_PROFILE);
     } catch {}
   }, [profileKey]);
+
+  useEffect(() => {
+    let saved: RealEmail[] = [];
+    try {
+      saved = JSON.parse(localStorage.getItem(realKey) ?? "[]");
+    } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time load from localStorage
+    setRealEmails(saved);
+  }, [realKey]);
+
+  function updateRealEmails(next: RealEmail[]) {
+    setRealEmails(next);
+    localStorage.setItem(realKey, JSON.stringify(next));
+  }
 
   function updateProfile(next: LifeProfile) {
     setProfile(next);
@@ -102,6 +120,8 @@ export default function Home() {
     });
 
   const lifeMismatches = result ? checkMyLife(analyzed, profile) : [];
+
+  const comparison = result ? compareWithReal(analyzed, realEmails) : null;
 
   // A full email can be over 1 MB, which freezes the text box. Swap in the short,
   // readable version before the browser tries to show it.
@@ -201,6 +221,7 @@ export default function Home() {
                 </div>
               )}
             </div>
+            <RealEmailVault saved={realEmails} onChange={updateRealEmails} />
             <Textarea
               rows={12}
               value={email}
@@ -238,6 +259,8 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+
+            {comparison && <RealEmailResult comparison={comparison} />}
 
             {!result.hasHeaders && (
               <Card className="bg-slate-900 border-sky-900 text-slate-100">
