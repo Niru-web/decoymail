@@ -3,14 +3,19 @@
 // stays in their browser (localStorage) and is never sent to the server.
 // An email claiming to be from a brand they don't use is an instant red flag.
 
-export type LifeProfile = { brands: string[]; expectingParcel: boolean };
+export type LifeProfile = {
+  brands: string[];
+  expectingParcel: boolean;
+  name: string;
+  last4: Record<string, string>; // bank id → last 4 digits of the account
+};
 
-export const LIFE_BRANDS: { id: string; label: string; match: RegExp }[] = [
-  { id: "sbi", label: "SBI", match: /\b(?:sbi|state bank of india|yono)\b/i },
-  { id: "hdfc", label: "HDFC Bank", match: /\bhdfc\b/i },
-  { id: "icici", label: "ICICI Bank", match: /\bicici\b/i },
-  { id: "axis", label: "Axis Bank", match: /\baxis bank\b/i },
-  { id: "kotak", label: "Kotak", match: /\bkotak\b/i },
+export const LIFE_BRANDS: { id: string; label: string; match: RegExp; bank?: boolean }[] = [
+  { id: "sbi", label: "SBI", match: /\b(?:sbi|state bank of india|yono)\b/i, bank: true },
+  { id: "hdfc", label: "HDFC Bank", match: /\bhdfc\b/i, bank: true },
+  { id: "icici", label: "ICICI Bank", match: /\bicici\b/i, bank: true },
+  { id: "axis", label: "Axis Bank", match: /\baxis bank\b/i, bank: true },
+  { id: "kotak", label: "Kotak", match: /\bkotak\b/i, bank: true },
   { id: "paypal", label: "PayPal", match: /\bpaypal\b/i },
   { id: "amazon", label: "Amazon", match: /\bamazon\b|\bamaz0n\b/i },
   { id: "flipkart", label: "Flipkart", match: /\bflipkart\b/i },
@@ -23,7 +28,7 @@ const PARCEL = /\b(?:parcel|package|shipment|courier|delivery)\b[^.\n]{0,60}\b(?
 
 export type LifeMismatch = { label: string; reason: string };
 
-export const EMPTY_PROFILE: LifeProfile = { brands: [], expectingParcel: false };
+export const EMPTY_PROFILE: LifeProfile = { brands: [], expectingParcel: false, name: "", last4: {} };
 
 export function checkMyLife(raw: string, profile: LifeProfile): LifeMismatch[] {
   if (!profile.brands.length) return []; // not set up yet
