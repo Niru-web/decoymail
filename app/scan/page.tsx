@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib/myLife";
+import { readableEmail } from "@/lib/readableEmail";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +19,7 @@ type Contradiction = {
 type Result = {
   score: number;
   findings: Finding[];
+  hasHeaders: boolean;
   bankSaysNo: { brand: string; contradictions: Contradiction[] } | null;
   nextMoves: { scam: string; matched: string[]; moves: { step: string; tip: string }[] } | null;
   ai: {
@@ -101,21 +103,32 @@ export default function Home() {
 
   const lifeMismatches = result ? checkMyLife(analyzed, profile) : [];
 
+  // A full email can be over 1 MB, which freezes the text box. Swap in the short,
+  // readable version before the browser tries to show it.
+  function pasteEmail(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const pasted = e.clipboardData.getData("text");
+    const readable = readableEmail(pasted);
+    if (readable === pasted) return; // normal text: let the browser paste it
+    e.preventDefault();
+    setEmail(readable);
+  }
+
   async function analyze() {
     setLoading(true);
     setError("");
     setResult(null);
     try {
+      const readable = readableEmail(email);
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: readable }),
       });
       const data = await res.json();
       if (!res.ok) setError(data.error ?? "Something went wrong.");
       else {
         setResult(data);
-        setAnalyzed(email);
+        setAnalyzed(readable);
       }
     } catch {
       setError("Could not reach the analysis server. Please try again.");
@@ -192,6 +205,7 @@ export default function Home() {
               rows={12}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onPaste={pasteEmail}
               placeholder="Paste the full email here (Gmail: ⋮ → Show original → Copy to clipboard)"
               className="bg-slate-950 border-slate-700 font-mono text-sm text-slate-100"
             />
@@ -224,6 +238,22 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+
+            {!result.hasHeaders && (
+              <Card className="bg-slate-900 border-sky-900 text-slate-100">
+                <CardHeader>
+                  <CardTitle>ℹ️ Sender not checked</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <p>
+                    This score is only for the message text. The email headers are missing, so we could not check who really sent it.
+                  </p>
+                  <p className="text-slate-400">
+                    For a full check in Gmail on a computer: open the email → ⋮ → Show original → Copy to clipboard, then paste it here.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
 
             {lifeMismatches.length > 0 && (
               <Card className="bg-slate-900 border-fuchsia-900 text-slate-100">

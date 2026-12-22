@@ -8,6 +8,17 @@ import { predictNextMoves } from "@/lib/nextMoves";
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
+// The scan page already removes attachments and decodes the email, so this is plenty
+const MAX_EMAIL = 200_000;
+// The AI only needs the start and the end. The rule engine still checks everything.
+const AI_START = 15_000;
+const AI_END = 5_000;
+
+const shortenForAI = (email: string) =>
+  email.length <= AI_START + AI_END
+    ? email
+    : `${email.slice(0, AI_START)}\n[... middle part removed because the email is long ...]\n${email.slice(-AI_END)}`;
+
 export async function POST(req: Request) {
   const { userId } = await auth();
   if (!userId) {
@@ -15,9 +26,9 @@ export async function POST(req: Request) {
   }
 
   const { email } = await req.json();
-  if (typeof email !== "string" || !email.trim() || email.length > 20000) {
+  if (typeof email !== "string" || !email.trim() || email.length > MAX_EMAIL) {
     return NextResponse.json(
-      { error: "Please paste an email (max 20,000 characters)." },
+      { error: "Please paste an email. If you did, it is too long to scan (max 200,000 characters of text)." },
       { status: 400 }
     );
   }
@@ -36,7 +47,7 @@ Respond ONLY with JSON:
 {"verdict":"Safe"|"Suspicious"|"Phishing","summary":string,"reasons":string[],"advice":string[],"nextMove":string}
 "nextMove": if not Safe, one short sentence predicting what THIS scammer will most likely do next (e.g. a follow-up call, a fee demand), based on details in this email. Empty string if Safe.
 <email>
-${email}
+${shortenForAI(email)}
 </email>`;
 
   if (!process.env.GEMINI_API_KEY) {

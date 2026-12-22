@@ -32,7 +32,8 @@ const REQUESTS: Record<RequestType, { pattern: RegExp; what: string }> = {
 };
 
 // "never share your OTP" is advice, not a request — real bank emails say this.
-const NEGATION = /\b(?:never|do not|don't|dont|not)\s+(?:\w+\s+){0,2}$/i;
+// So is "we will never ask you to share your OTP".
+const NEGATION = /\b(?:never|do not|don't|dont|not)\s+(?:(?:\w+\s+){0,2}|asks?\s+(?:\w+\s+){1,2}to\s+)$/i;
 
 type Official = {
   name: string;
@@ -122,7 +123,7 @@ function findRequests(raw: string): { type: RequestType; words: string }[] {
   for (const [type, { pattern }] of Object.entries(REQUESTS) as [RequestType, { pattern: RegExp }][]) {
     const g = new RegExp(pattern.source, "gi");
     for (const m of raw.matchAll(g)) {
-      const before = raw.slice(Math.max(0, m.index - 25), m.index);
+      const before = raw.slice(Math.max(0, m.index - 40), m.index);
       if (NEGATION.test(before)) continue;
       found.push({ type, words: m[0].replace(/\s+/g, " ").trim() });
       break;

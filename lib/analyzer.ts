@@ -12,14 +12,15 @@ const WEIGHTS: Record<Severity, number> = { low: 5, medium: 15, high: 30 };
 // Brands attackers love to impersonate → their real domains
 const BRANDS: Record<string, string[]> = {
   paypal: ["paypal.com"],
-  google: ["google.com", "gmail.com"],
-  amazon: ["amazon.com", "amazon.in"],
-  microsoft: ["microsoft.com", "outlook.com", "live.com"],
+  google: ["google.com", "gmail.com", "googlemail.com", "googleapis.com", "googleusercontent.com", "googlegroups.com"],
+  amazon: ["amazon.com", "amazon.in", "media-amazon.com", "ssl-images-amazon.com", "amazonses.com", "amazonaws.com"],
+  microsoft: ["microsoft.com", "outlook.com", "live.com", "microsoftonline.com"],
   apple: ["apple.com", "icloud.com"],
   netflix: ["netflix.com"],
-  sbi: ["sbi.co.in", "onlinesbi.sbi", "sbi.bank.in", "sbicard.com"],
-  hdfc: ["hdfcbank.com", "hdfc.bank.in"],
-  icici: ["icicibank.com", "icici.bank.in"],
+  // Only real Indian banks can get a .bank.in address
+  sbi: ["sbi.co.in", "onlinesbi.sbi", "bank.in", "sbicard.com"],
+  hdfc: ["hdfcbank.com", "hdfcbank.net", "bank.in"],
+  icici: ["icicibank.com", "bank.in"],
 };
 
 const domainOf = (email: string) => email.split("@")[1]?.toLowerCase() ?? "";
@@ -44,19 +45,60 @@ function lookalikeBrand(host: string): string | null {
   return null;
 }
 
+// "We do not need your password" and "never share your password" are safe advice,
+// not a request. Every "password" in the email is checked on its own, so a scammer
+// can't hide a real request by adding one safe sentence.
+const SAFE_PASSWORD = new RegExp(
+  "\\b(?:never|not|don[’']?t|won[’']?t)\\s+(?:ever\\s+)?" +
+    "(?:" +
+    // "never ask you to enter your ..."
+    "ask(?:s|ed)?(?:\\s+\\w+){0,2}\\s+to\\s+\\w+(?:\\s+or\\s+\\w+)?" +
+    // "do not need your ...", "never share your ..."
+    "|(?:need|ask|require|request|want|collect|store|share|send|give|reveal|disclose)s?" +
+    ")\\b([^.!?;:]*)$"
+);
+// Words that turn the sentence back into a request: "we don't need your ID, just your password"
+const TURNS_BACK =
+  /\b(?:but|just|only|instead|unless|until|except|enter|confirm|verify|type|update|submit|provide|reply|click|log ?in|sign ?in|reset)\b/;
+// "If you do not send your password, ..." is a threat, not advice
+const THREAT = /\b(?:if|unless|until)\b[^.!?;:]*$/;
+
+function asksForPassword(text: string): boolean {
+  for (const m of text.matchAll(/password/g)) {
+    // Only look at the same paragraph, just before the word
+    const before = text.slice(Math.max(0, m.index - 200), m.index).split(/\n\s*\n/).pop()!;
+    const safe = before.match(SAFE_PASSWORD);
+    if (!safe || TURNS_BACK.test(safe[1]) || THREAT.test(before.slice(0, safe.index))) return true;
+  }
+  return false;
+}
+
+// Lines that only exist in the full email (Gmail: Show original)
+const HEADER_LINE =
+  /^(?:Received|Return-Path|Message-ID|Authentication-Results|DKIM-Signature):|^From:.*@/im;
+
 export function analyzeEmail(raw: string) {
   const findings: Finding[] = [];
-  const text = raw.toLowerCase();
+  // Without links, so "/reset-password" inside a link is not read as a sentence
+  const text = raw.replace(/https?:\/\/\S+/gi, " ").toLowerCase();
 
   // 1. Links
   const urls = raw.match(/https?:\/\/[^\s"'<>)]+/gi) ?? [];
+  // Real emails repeat the same site in many links, so report each problem once per site
+  const seen = new Set<string>();
   for (const url of urls) {
     let host = "";
+    let hasLogin = false;
     try {
-      host = new URL(url).hostname.toLowerCase();
+      const parsed = new URL(url);
+      host = parsed.hostname.toLowerCase();
+      hasLogin = !!(parsed.username || parsed.password);
     } catch {
       continue;
     }
+    const key = `${host} ${hasLogin}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
 
     if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host))
       findings.push({ label: "Link points to a raw IP address", detail: url, severity: "high" });
@@ -64,9 +106,10 @@ export function analyzeEmail(raw: string) {
       findings.push({ label: "Shortened link hides real destination", detail: url, severity: "medium" });
     if (host.split(".").some((part) => part.startsWith("xn--")))
       findings.push({ label: "Look-alike (punycode) domain", detail: host, severity: "high" });
-    if (host.split(".").length > 4)
+    if (host.split(".").length > 4 && !Object.values(BRANDS).some((d) => isOfficial(host, d)))
       findings.push({ label: "Unusually deep subdomain", detail: host, severity: "medium" });
-    if (url.slice(8).includes("@"))
+    // "https://paypal.com@evil.com" opens evil.com. An "@" later in the link is harmless.
+    if (hasLogin)
       findings.push({ label: "'@' trick in URL", detail: url, severity: "high" });
 
     const brand = lookalikeBrand(host);
@@ -75,7 +118,9 @@ export function analyzeEmail(raw: string) {
   }
 
   // 2. Pressure language
-  const hits = URGENT_WORDS.filter((w) => text.includes(w));
+  const hits = URGENT_WORDS.filter((w) =>
+    w === "password" ? asksForPassword(text) : text.includes(w)
+  );
   if (hits.length)
     findings.push({
       label: "Urgency / pressure language",
@@ -110,5 +155,5 @@ export function analyzeEmail(raw: string) {
   }
 
   const score = Math.min(100, findings.reduce((sum, f) => sum + WEIGHTS[f.severity], 0));
-  return { score, findings, urlCount: urls.length };
+  return { score, findings, urlCount: urls.length, hasHeaders: HEADER_LINE.test(raw) };
 }
