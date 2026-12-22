@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib/myLife";
+import { readableEmail } from "@/lib/readableEmail";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -102,21 +103,32 @@ export default function Home() {
 
   const lifeMismatches = result ? checkMyLife(analyzed, profile) : [];
 
+  // A full email can be over 1 MB, which freezes the text box. Swap in the short,
+  // readable version before the browser tries to show it.
+  function pasteEmail(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const pasted = e.clipboardData.getData("text");
+    const readable = readableEmail(pasted);
+    if (readable === pasted) return; // normal text: let the browser paste it
+    e.preventDefault();
+    setEmail(readable);
+  }
+
   async function analyze() {
     setLoading(true);
     setError("");
     setResult(null);
     try {
+      const readable = readableEmail(email);
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: readable }),
       });
       const data = await res.json();
       if (!res.ok) setError(data.error ?? "Something went wrong.");
       else {
         setResult(data);
-        setAnalyzed(email);
+        setAnalyzed(readable);
       }
     } catch {
       setError("Could not reach the analysis server. Please try again.");
@@ -193,6 +205,7 @@ export default function Home() {
               rows={12}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onPaste={pasteEmail}
               placeholder="Paste the full email here (Gmail: ⋮ → Show original → Copy to clipboard)"
               className="bg-slate-950 border-slate-700 font-mono text-sm text-slate-100"
             />
