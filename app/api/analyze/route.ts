@@ -6,7 +6,9 @@ import { bankSaysNo } from "@/lib/officialWarnings";
 import { predictNextMoves } from "@/lib/nextMoves";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+// Fast models first: the bigger Flash model is often busy and can keep people waiting
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"];
+const MODEL_TIMEOUT_MS = 20_000;
 
 // The scan page already removes attachments and decodes the email, so this is plenty
 const MAX_EMAIL = 200_000;
@@ -59,7 +61,7 @@ ${shortenForAI(email)}
     });
   }
 
-  // Google retires old Gemini models, so try a newer one first and fall back if it is not available.
+  // Models can be busy, slow or retired by Google, so try the next one if a model does not answer.
   const models = [process.env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(
     (m, i, all): m is string => !!m && all.indexOf(m) === i
   );
@@ -68,7 +70,7 @@ ${shortenForAI(email)}
       const res = await ai.models.generateContent({
         model,
         contents: prompt,
-        config: { responseMimeType: "application/json" },
+        config: { responseMimeType: "application/json", abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS) },
       });
       return NextResponse.json({ ...rules, ai: JSON.parse(res.text ?? "{}") });
     } catch (err) {
