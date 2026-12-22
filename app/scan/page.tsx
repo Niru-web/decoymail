@@ -18,6 +18,7 @@ type Contradiction = {
 type Result = {
   score: number;
   findings: Finding[];
+  hasHeaders: boolean;
   bankSaysNo: { brand: string; contradictions: Contradiction[] } | null;
   nextMoves: { scam: string; matched: string[]; moves: { step: string; tip: string }[] } | null;
   ai: {
@@ -224,6 +225,22 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+
+            {!result.hasHeaders && (
+              <Card className="bg-slate-900 border-sky-900 text-slate-100">
+                <CardHeader>
+                  <CardTitle>ℹ️ Sender not checked</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <p>
+                    This score is only for the message text. The email headers are missing, so we could not check who really sent it.
+                  </p>
+                  <p className="text-slate-400">
+                    For a full check in Gmail on a computer: open the email → ⋮ → Show original → Copy to clipboard, then paste it here.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
 
             {lifeMismatches.length > 0 && (
               <Card className="bg-slate-900 border-fuchsia-900 text-slate-100">

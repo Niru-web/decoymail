@@ -44,6 +44,38 @@ function lookalikeBrand(host: string): string | null {
   return null;
 }
 
+// "We do not need your password" and "never share your password" are safe advice,
+// not a request. Every "password" in the email is checked on its own, so a scammer
+// can't hide a real request by adding one safe sentence.
+const SAFE_PASSWORD = new RegExp(
+  "\\b(?:never|not|don[’']?t|won[’']?t)\\s+(?:ever\\s+)?" +
+    "(?:" +
+    // "never ask you to enter your ..."
+    "ask(?:s|ed)?(?:\\s+\\w+){0,2}\\s+to\\s+\\w+(?:\\s+or\\s+\\w+)?" +
+    // "do not need your ...", "never share your ..."
+    "|(?:need|ask|require|request|want|collect|store|share|send|give|reveal|disclose)s?" +
+    ")\\b([^.!?;:]*)$"
+);
+// Words that turn the sentence back into a request: "we don't need your ID, just your password"
+const TURNS_BACK =
+  /\b(?:but|just|only|instead|unless|until|except|enter|confirm|verify|type|update|submit|provide|reply|click|log ?in|sign ?in|reset)\b/;
+// "If you do not send your password, ..." is a threat, not advice
+const THREAT = /\b(?:if|unless|until)\b[^.!?;:]*$/;
+
+function asksForPassword(text: string): boolean {
+  for (const m of text.matchAll(/password/g)) {
+    // Only look at the same paragraph, just before the word
+    const before = text.slice(Math.max(0, m.index - 200), m.index).split(/\n\s*\n/).pop()!;
+    const safe = before.match(SAFE_PASSWORD);
+    if (!safe || TURNS_BACK.test(safe[1]) || THREAT.test(before.slice(0, safe.index))) return true;
+  }
+  return false;
+}
+
+// Lines that only exist in the full email (Gmail: Show original)
+const HEADER_LINE =
+  /^(?:Received|Return-Path|Message-ID|Authentication-Results|DKIM-Signature):|^From:.*@/im;
+
 export function analyzeEmail(raw: string) {
   const findings: Finding[] = [];
   const text = raw.toLowerCase();
@@ -75,7 +107,9 @@ export function analyzeEmail(raw: string) {
   }
 
   // 2. Pressure language
-  const hits = URGENT_WORDS.filter((w) => text.includes(w));
+  const hits = URGENT_WORDS.filter((w) =>
+    w === "password" ? asksForPassword(text) : text.includes(w)
+  );
   if (hits.length)
     findings.push({
       label: "Urgency / pressure language",
@@ -110,5 +144,5 @@ export function analyzeEmail(raw: string) {
   }
 
   const score = Math.min(100, findings.reduce((sum, f) => sum + WEIGHTS[f.severity], 0));
-  return { score, findings, urlCount: urls.length };
+  return { score, findings, urlCount: urls.length, hasHeaders: HEADER_LINE.test(raw) };
 }
