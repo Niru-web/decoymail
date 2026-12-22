@@ -169,7 +169,7 @@ export default function Home() {
     <main className="min-h-screen bg-slate-950 text-slate-100 px-6 py-12">
       <div className="mx-auto max-w-3xl space-y-8">
         <header className="text-center space-y-3">
-          <h1 className="text-4xl font-bold">🎣 BankSaysNo</h1>
+          <h1 className="text-4xl font-bold">🎣 DecoyMail</h1>
           <p className="text-slate-400">
             AI-powered email threat analysis. Paste a suspicious email, including headers, to get an instant risk report.
           </p>

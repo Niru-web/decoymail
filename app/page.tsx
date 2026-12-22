@@ -35,7 +35,7 @@ export default function Home() {
       <section className="space-y-5 text-center">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Is this email a scam?</h1>
         <p className="mx-auto max-w-2xl text-lg text-slate-400">
-          Paste any suspicious email and BankSaysNo tells you if it is phishing, why, and what to do next.
+          Paste any suspicious email and DecoyMail tells you if it is phishing, why, and what to do next.
           Made for India.
         </p>
         <div className="flex justify-center gap-3">

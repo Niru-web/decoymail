@@ -10,7 +10,7 @@ export function SiteHeader() {
     <header className="border-b border-slate-800 bg-slate-950">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="text-lg font-bold">
-          🛡️ BankSaysNo
+          🛡️ DecoyMail
         </Link>
         <nav className="flex items-center gap-2">
           {isLoaded && isSignedIn && (
