@@ -9,7 +9,7 @@ Paste a suspicious email and PhishGuard tells you if it is phishing, why, and wh
 | `GEMINI_API_KEY` | https://aistudio.google.com/apikey |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk dashboard → your app → API keys |
 | `CLERK_SECRET_KEY` | Clerk dashboard → your app → API keys |
-| `GEMINI_MODEL` (optional) | defaults to `gemini-2.5-flash` |
+| `GEMINI_MODEL` (optional) | tried first if set; otherwise starts with `gemini-3.5-flash-lite` |
 
 For local work, put them in `.env.local` (never commit it).
 
