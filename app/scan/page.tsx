@@ -7,6 +7,7 @@ import { compareWithReal, type RealEmail } from "@/lib/realEmail";
 import { whatSenderKnows } from "@/lib/senderKnows";
 import { SenderKnowsResult } from "@/components/sender-knows";
 import { RealEmailResult, RealEmailVault } from "@/components/real-email";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -169,7 +170,10 @@ export default function Home() {
     <main className="min-h-screen bg-slate-950 text-slate-100 px-6 py-12">
       <div className="mx-auto max-w-3xl space-y-8">
         <header className="text-center space-y-3">
-          <h1 className="text-4xl font-bold">🎣 DecoyMail</h1>
+          <h1 className="flex items-center justify-center gap-3 text-4xl font-bold">
+            <Logo className="size-12" />
+            DecoyMail
+          </h1>
           <p className="text-slate-400">
             AI-powered email threat analysis. Paste a suspicious email, including headers, to get an instant risk report.
           </p>
