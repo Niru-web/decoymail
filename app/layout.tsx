@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { SiteHeader } from "@/components/site-header";
 import { SITE_URL } from "@/lib/site";
+import { VisitorAnalytics } from "@/components/visitor-analytics";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteHeader />
           {children}
         </ClerkProvider>
+        <VisitorAnalytics />
       </body>
     </html>
   );
