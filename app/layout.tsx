@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BankSaysNo: is this email a scam?",
+  title: "DecoyMail: is this email a scam?",
   description: "Paste a suspicious email and find out if it is phishing, why, and what to do next.",
 };
 
