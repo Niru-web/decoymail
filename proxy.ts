@@ -5,6 +5,10 @@ const isProtected = createRouteMatcher(["/scan(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtected(req)) await auth.protect();
+}, {
+  // Send people to our own login pages, not Clerk's hosted page
+  signInUrl: "/sign-in",
+  signUpUrl: "/sign-up",
 });
 
 export const config = {
