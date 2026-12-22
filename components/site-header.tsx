@@ -1,8 +1,21 @@
 "use client";
+import { Suspense } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { SignInButton, SignOutButton, SignUpButton, UserButton, useAuth } from "@clerk/nextjs";
 import { Logo } from "@/components/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
+
+// Hidden on the scan page itself, where clicking it would do nothing
+function ScanLink() {
+  const pathname = usePathname();
+  if (pathname.startsWith("/scan")) return null;
+  return (
+    <Link href="/scan" className={buttonVariants({ variant: "ghost" })}>
+      Scan an email
+    </Link>
+  );
+}
 
 export function SiteHeader() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -17,9 +30,9 @@ export function SiteHeader() {
         <nav className="flex items-center gap-2">
           {isLoaded && isSignedIn && (
             <>
-              <Link href="/scan" className={buttonVariants({variant: "ghost"})}>
-              Scan an email
-            </Link>
+              <Suspense>
+                <ScanLink />
+              </Suspense>
               <SignOutButton redirectUrl="/">
                 <Button variant="outline">Log out</Button>
               </SignOutButton>
