@@ -1,5 +1,5 @@
 // "This doesn't match YOUR life"
-// The user tells PhishGuard once which banks / apps they really use. The list
+// The user tells BankSaysNo once which banks / apps they really use. The list
 // stays in their browser (localStorage) and is never sent to the server.
 // An email claiming to be from a brand they don't use is an instant red flag.
 
@@ -37,7 +37,7 @@ export function checkMyLife(raw: string, profile: LifeProfile): LifeMismatch[] {
     if (b.match.test(raw) && !profile.brands.includes(b.id))
       out.push({
         label: b.label,
-        reason: `This email talks about ${b.label}, but you told PhishGuard you don't use ${b.label}. Why would they email you?`,
+        reason: `This email talks about ${b.label}, but you told BankSaysNo you don't use ${b.label}. Why would they email you?`,
       });
   }
   if (!profile.expectingParcel && PARCEL.test(raw))

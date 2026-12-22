@@ -1,6 +1,6 @@
-# PhishGuard
+# BankSaysNo
 
-Paste a suspicious email and PhishGuard tells you if it is phishing, why, and what to do next. Users sign up, log in and log out with [Clerk](https://clerk.com); scanning needs an account.
+Paste a suspicious email and BankSaysNo tells you if it is phishing, why, and what to do next. Users sign up, log in and log out with [Clerk](https://clerk.com); scanning needs an account.
 
 ## Environment variables
 
@@ -25,5 +25,5 @@ Open http://localhost:3000.
 ## Deploy (Vercel, free)
 
 1. Sign in to https://vercel.com with GitHub and click **Add New → Project**.
-2. Import `phishguard`, open **Environment Variables**, add the three keys above.
+2. Import the `phishguard` repository, set the project name to `banksaysno`, open **Environment Variables**, add the three keys above.
 3. Click **Deploy**. Every push to `main` redeploys automatically.
