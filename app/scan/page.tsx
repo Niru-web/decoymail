@@ -4,6 +4,8 @@ import { useAuth } from "@clerk/nextjs";
 import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib/myLife";
 import { readableEmail } from "@/lib/readableEmail";
 import { compareWithReal, type RealEmail } from "@/lib/realEmail";
+import { whatSenderKnows } from "@/lib/senderKnows";
+import { SenderKnowsResult } from "@/components/sender-knows";
 import { RealEmailResult, RealEmailVault } from "@/components/real-email";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,6 +73,9 @@ Subject: Notes for tomorrow
 Hi Niru, sharing the DBMS notes for tomorrow's class. See you!`,
 };
 
+const inputStyle =
+  "block w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500";
+
 export default function Home() {
   const [email, setEmail] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -122,6 +127,8 @@ export default function Home() {
   const lifeMismatches = result ? checkMyLife(analyzed, profile) : [];
 
   const comparison = result ? compareWithReal(analyzed, realEmails) : null;
+
+  const senderKnows = result ? whatSenderKnows(analyzed, profile) : null;
 
   // A full email can be over 1 MB, which freezes the text box. Swap in the short,
   // readable version before the browser tries to show it.
@@ -210,6 +217,41 @@ export default function Home() {
                       );
                     })}
                   </div>
+                  <div className="grid gap-3 border-t border-slate-800 pt-3 sm:grid-cols-2">
+                    <p className="text-slate-400 sm:col-span-2">
+                      Your real bank knows these. We check if the email knows them too. Never type your full account number.
+                    </p>
+                    <label className="space-y-1 text-slate-300">
+                      <span>Your name</span>
+                      <input
+                        value={profile.name}
+                        maxLength={60}
+                        autoComplete="off"
+                        onChange={(e) => updateProfile({ ...profile, name: e.target.value })}
+                        placeholder="As your bank writes it"
+                        className={inputStyle}
+                      />
+                    </label>
+                    {LIFE_BRANDS.filter((b) => b.bank && profile.brands.includes(b.id)).map((b) => (
+                      <label key={b.id} className="space-y-1 text-slate-300">
+                        <span>{b.label} account, last 4 digits</span>
+                        <input
+                          value={profile.last4[b.id] ?? ""}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          // Even if a full number is pasted, only the last 4 digits are kept
+                          onChange={(e) =>
+                            updateProfile({
+                              ...profile,
+                              last4: { ...profile.last4, [b.id]: e.target.value.replace(/\D/g, "").slice(-4) },
+                            })
+                          }
+                          placeholder="1234"
+                          className={inputStyle}
+                        />
+                      </label>
+                    ))}
+                  </div>
                   <label className="flex items-center gap-2 text-slate-300">
                     <input
                       type="checkbox"
@@ -259,6 +301,8 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+
+            {senderKnows && <SenderKnowsResult knows={senderKnows} />}
 
             {comparison && <RealEmailResult comparison={comparison} />}
 

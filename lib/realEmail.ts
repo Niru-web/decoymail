@@ -42,7 +42,7 @@ export function siteOf(host: string): string {
   return parts.slice(TWO_PART_ENDING.test(parts.slice(-2).join(".")) ? -3 : -2).join(".");
 }
 
-const headerValue = (raw: string, name: string) =>
+export const headerValue = (raw: string, name: string) =>
   raw.match(new RegExp(`^${name}:[^\\S\\n]*(.*)$`, "im"))?.[1] ?? "";
 
 // The real address is the last one: the display name can contain a fake one
@@ -61,7 +61,7 @@ function linkSitesOf(raw: string): string[] {
   return [...sites];
 }
 
-const greetingOf = (raw: string) =>
+export const greetingOf = (raw: string) =>
   raw.match(/^[^\S\n]*((?:dear|hi|hello|namaste|vanakkam)[^\S\n]+[^\n,!.:]{1,40})/im)?.[1].trim() ?? "";
 
 const GENERIC =
@@ -105,7 +105,7 @@ export function learnRealEmail(raw: string): { real: RealEmail } | { error: stri
 
 // Does this email claim to be from the saved company? Only mentioning it is not enough:
 // a friend can write "I paid with SBI".
-function claimsToBe(raw: string, real: RealEmail): boolean {
+export function claimsToBe(raw: string, real: Pick<RealEmail, "name" | "site">): boolean {
   const names = [real.name, real.site.split(".")[0]]
     .filter((n) => n.length >= 3)
     .map((n) => `\\b${n.replace(/[^\w\s]/g, "\\$&")}\\b`);

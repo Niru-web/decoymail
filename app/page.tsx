@@ -4,6 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const FEATURES = [
   {
+    title: "What does this sender know about you?",
+    body: "Your real bank knows your name and account number. We show if the email really has them, or only says \"Dear Customer\".",
+  },
+  {
     title: "Your real email vs this one",
     body: "Save one real email from your bank. When another email claims to be from the same bank, we put both side by side and show what changed.",
   },
