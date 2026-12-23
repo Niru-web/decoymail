@@ -80,6 +80,26 @@ function asksForPassword(text: string): boolean {
 const HEADER_LINE =
   /^(?:Received|Return-Path|Message-ID|Authentication-Results|DKIM-Signature):|^From:.*@/im;
 
+// Did the mail provider confirm who sent this? A "From:" line alone proves nothing.
+function isSenderVerified(raw: string): boolean {
+  // Only the headers at the top count, a scammer can write anything in the message
+  const headers = raw.replace(/\r\n?/g, "\n").trimStart().split(/\n[ \t]*\n/)[0].replace(/\n[ \t]+/g, " ");
+  // The first one was added last, by the reader's own mail provider
+  const results = headers.match(/^Authentication-Results:(.*)$/im)?.[1] ?? "";
+  if (/\bdmarc=pass\b/i.test(results)) return true;
+  if (/\bdmarc=(?:fail|quarantine|reject)/i.test(results)) return false;
+
+  // No DMARC set up: a DKIM signature from the sender's own domain is good too
+  const from = domainOf(headers.match(/^From:.*?([\w.+-]+@[\w.-]+)/im)?.[1] ?? "");
+  return (
+    !!from &&
+    [...results.matchAll(/\bdkim=pass\b[^;]*?\bheader\.[di]=[^\s;@]*@?([\w.-]+)/gi)].some(([, signer]) => {
+      const d = signer.toLowerCase();
+      return isOfficial(from, [d]) || isOfficial(d, [from]);
+    })
+  );
+}
+
 export function analyzeEmail(raw: string) {
   const findings: Finding[] = [];
   // Without links, so "/reset-password" inside a link is not read as a sentence
@@ -158,5 +178,5 @@ export function analyzeEmail(raw: string) {
   }
 
   const score = Math.min(100, findings.reduce((sum, f) => sum + WEIGHTS[f.severity], 0));
-  return { score, findings, urlCount: urls.length, hasHeaders: HEADER_LINE.test(raw) };
+  return { score, findings, urlCount: urls.length, hasHeaders: HEADER_LINE.test(raw), senderVerified: isSenderVerified(raw) };
 }
