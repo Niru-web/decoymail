@@ -5,6 +5,7 @@ import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib
 import { readableEmail } from "@/lib/readableEmail";
 import { compareWithReal, type RealEmail } from "@/lib/realEmail";
 import { whatSenderKnows } from "@/lib/senderKnows";
+import { UNVERIFIED, type AiReport } from "@/lib/verdict";
 import { SenderKnowsResult } from "@/components/sender-knows";
 import { RealEmailResult, RealEmailVault } from "@/components/real-email";
 import { Logo } from "@/components/logo";
@@ -27,13 +28,7 @@ type Result = {
   hasHeaders: boolean;
   bankSaysNo: { brand: string; contradictions: Contradiction[] } | null;
   nextMoves: { scam: string; matched: string[]; moves: { step: string; tip: string }[] } | null;
-  ai: {
-    verdict: string;
-    summary: string;
-    reasons: string[];
-    advice: string[];
-    nextMove?: string;
-  } | null;
+  ai: AiReport | null;
   aiError?: string;
 };
 
@@ -42,6 +37,7 @@ const sevColor = { low: "bg-yellow-500", medium: "bg-orange-500", high: "bg-red-
 const verdictColor: Record<string, string> = {
   Phishing: "bg-red-600",
   Suspicious: "bg-orange-500",
+  [UNVERIFIED]: "bg-amber-500",
   Safe: "bg-green-600",
 };
 
@@ -70,6 +66,7 @@ Congratulations! Claim your gift card within 24 hours using this
 limited time link: https://tinyurl.com/amzn-gift`,
   safe: `From: Priya <priya@gmail.com>
 Subject: Notes for tomorrow
+Authentication-Results: mx.google.com; spf=pass; dkim=pass; dmarc=pass
 
 Hi Niru, sharing the DBMS notes for tomorrow's class. See you!`,
 };
@@ -131,6 +128,9 @@ export default function Home() {
   const comparison = result ? compareWithReal(analyzed, realEmails) : null;
 
   const senderKnows = result ? whatSenderKnows(analyzed, profile) : null;
+
+  const unverified = result?.ai?.verdict === UNVERIFIED;
+  const nothingFound = !!result && !result.findings.length && !result.bankSaysNo && !lifeMismatches.length;
 
   // A full email can be over 1 MB, which freezes the text box. Swap in the short,
   // readable version before the browser tries to show it.
@@ -292,7 +292,7 @@ export default function Home() {
                   <span>Risk Score: {result.score}/100</span>
                   {result.ai && (
                     <Badge className={`text-base ${verdictColor[result.ai.verdict] ?? "bg-slate-600"}`}>
-                      {result.ai.verdict}
+                      {unverified ? "⚠ Check the sender" : result.ai.verdict}
                     </Badge>
                   )}
                 </CardTitle>
@@ -311,18 +311,22 @@ export default function Home() {
 
             {comparison && <RealEmailResult comparison={comparison} />}
 
-            {!result.hasHeaders && (
-              <Card className="bg-slate-900 border-sky-900 text-slate-100">
+            {(unverified || !result.hasHeaders) && (
+              <Card className={`bg-slate-900 text-slate-100 ${unverified ? "border-amber-600" : "border-sky-900"}`}>
                 <CardHeader>
-                  <CardTitle>ℹ️ Sender not checked</CardTitle>
+                  <CardTitle>{unverified ? "⚠️ We don't know who sent this" : "ℹ️ Sender not checked"}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   <p>
-                    This score is only for the message text. The email headers are missing, so we could not check who really sent it.
+                    {!unverified
+                      ? "This score is only for the message text. The email headers are missing, so we could not check who really sent it."
+                      : `${nothingFound ? "We found nothing wrong in the text, but a" : "A"} scammer can copy a real email word for word. Check the sender before you click anything.`}
                   </p>
-                  <p className="text-slate-400">
-                    For a full check in Gmail on a computer: open the email → ⋮ → Show original → Copy to clipboard, then paste it here.
-                  </p>
+                  {!/^Authentication-Results:/im.test(analyzed) && (
+                    <p className="text-slate-400">
+                      For a full check in Gmail on a computer: open the email → ⋮ → Show original → Copy to clipboard, then paste it here.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -371,7 +375,7 @@ export default function Home() {
               </Card>
             )}
 
-            {result.nextMoves && (result.ai ? result.ai.verdict !== "Safe" : result.score >= 30) && (
+            {result.nextMoves && (result.ai ? result.ai.verdict !== "Safe" && !unverified : result.score >= 30) && (
               <Card className="bg-slate-900 border-amber-900 text-slate-100">
                 <CardHeader>
                   <CardTitle>🔮 Scammer&apos;s next move</CardTitle>
@@ -434,7 +438,7 @@ export default function Home() {
                   <>
                     <p>{result.ai.summary}</p>
                     <div>
-                      <p className="font-semibold mb-1">Why:</p>
+                      <p className="font-semibold mb-1">{unverified ? "What the text says:" : "Why:"}</p>
                       <ul className="list-disc pl-5 text-slate-300">
                         {result.ai.reasons?.map((r, i) => <li key={i}>{r}</li>)}
                       </ul>
