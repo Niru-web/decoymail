@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@clerk/nextjs";
 import { EMPTY_PROFILE, LIFE_BRANDS, checkMyLife, type LifeProfile } from "@/lib/myLife";
 import { readableEmail } from "@/lib/readableEmail";
@@ -274,9 +275,15 @@ export default function Home() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onPaste={pasteEmail}
+              aria-describedby="scan-privacy"
               placeholder="Paste the full email here (Gmail: ⋮ → Show original → Copy to clipboard)"
               className="bg-slate-950 border-slate-700 font-mono text-sm text-slate-100"
             />
+            <p id="scan-privacy" className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm">
+              ⚠️ <span className="font-semibold">Remove OTPs, passwords and account numbers before you scan.</span> This text is
+              sent to Google&apos;s AI, and people at Google may read it.{" "}
+              <Link href="/privacy" className="text-sky-400 underline">Privacy</Link>
+            </p>
             <Button onClick={analyze} disabled={loading || !email.trim()} className="w-full">
               {loading ? "Analyzing..." : "Analyze Email"}
             </Button>
