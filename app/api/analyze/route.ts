@@ -79,7 +79,7 @@ ${shortenForAI(email)}
         contents: prompt,
         config: { responseMimeType: "application/json", abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS) },
       });
-      return NextResponse.json({ ...rules, ai: honestReport(JSON.parse(res.text ?? "{}"), rules.senderVerified) });
+      return NextResponse.json({ ...rules, ai: honestReport(JSON.parse(res.text ?? "{}"), rules.senderVerified, rules.fakeEmployer) });
     } catch (err) {
       console.error(`Gemini model ${model} failed:`, err);
     }
