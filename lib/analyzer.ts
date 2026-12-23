@@ -1,3 +1,5 @@
+import { checkJobScam } from "./jobScam.ts";
+
 export type Severity = "low" | "medium" | "high";
 export type Finding = { label: string; detail: string; severity: Severity };
 
@@ -177,6 +179,10 @@ export function analyzeEmail(raw: string) {
       });
   }
 
+  // 4. Fake job offers
+  const jobScam = checkJobScam(raw);
+  findings.push(...jobScam.findings);
+
   const score = Math.min(100, findings.reduce((sum, f) => sum + WEIGHTS[f.severity], 0));
-  return { score, findings, urlCount: urls.length, hasHeaders: HEADER_LINE.test(raw), senderVerified: isSenderVerified(raw) };
+  return { score, findings, urlCount: urls.length, hasHeaders: HEADER_LINE.test(raw), senderVerified: isSenderVerified(raw), fakeEmployer: jobScam.impersonated };
 }
